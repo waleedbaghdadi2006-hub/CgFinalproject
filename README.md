@@ -15,6 +15,18 @@ To get the latest changes later, open a terminal in the project folder and run:
 git pull origin main
 ```
 
+## Already created an empty project?
+
+An independently created Visual Studio project is not connected to this GitHub repository, so `git pull` from that folder will not work. Clone the shared repository into a separate folder and use the project files from that clone:
+
+```bash
+cd path/to/your/projects
+git clone https://github.com/waleedbaghdadi2006-hub/CgFinalproject.git CgFinalproject-shared
+cd CgFinalproject-shared
+```
+
+Open `CgFinalProject.vcxproj` from the cloned folder in Visual Studio. To keep the same folder name, first close Visual Studio and rename or move your empty project folder, then clone the repository using the desired folder name. Copy any work you want to keep into the clone. From then on, run `git pull origin main` in the cloned repository to get updates.
+
 ## Work together
 
 Before starting work, pull the latest changes. After editing, save and share your changes with:
