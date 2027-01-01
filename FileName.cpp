@@ -31,7 +31,7 @@ const Wall walls[] = {
     // ----- gym (X: -30..30, Z: -20..20) -----
     { true,   19.75f, -30.0f,  30.0f,  -26.0f,  26.0f, 1.5f, 6.5f, true  },  // +Z: window outside
     { false, -29.75f, -19.5f,  19.5f,  -16.0f,  16.0f, 1.5f, 6.5f, true  },  // -X: window outside
-    { true,  -19.75f, -30.0f,  30.0f,  -20.0f,  26.0f, 2.0f, 6.5f, true  },  // -Z: view to corridor
+    { true,  -19.75f, -30.0f,  30.0f,  0.0f,  26.0f, 2.0f, 6.5f, true  },  // -Z: view to corridor
     { false,  29.75f, -19.5f,  19.5f,  -13.0f,  -9.0f, 0.0f, 6.0f, false },  // +X: gym door, no glass
     // ----- corridor (X: -30..30, Z: -26..-20) -----
     { true,  -25.75f, -30.0f,  50.0f,    0.0f,   0.0f, 0.0f, 0.0f, false },  // right side wall
@@ -58,7 +58,8 @@ float th = 0.0f;                             // direction angle (0 = +X)
 float spinAngle = 0.0f;
 float spinSpeed = 1.5f;
 double beltPos = 0;
-double crankAngle = 30;
+double crankAngle = 0;
+double liftAngle = 0;
 bool  isSpinning = true;
 const int TIMER_MS = 16;                     // ~60 FPS
 
@@ -93,6 +94,123 @@ void bikeBar(int r, int g, int b, float x, float y1, float z1,
     glPopMatrix();
 }
 
+// =============== training dumbbells (10, 12, 14 ... 40) ===============
+
+// head size grows with the weight
+float headRadius(int weight)
+{
+    return 0.28f + 0.32f * (weight - 10) / 30.0f;
+}
+
+// one hexagonal head, drawn from z = 0 to z = len
+void hexHead(float r, float len)
+{
+    glColor3ub(30, 30, 34);
+    gluQuadricNormals(quad, GLU_FLAT);
+    gluCylinder(quad, r, r, len, 6, 1);
+    gluQuadricOrientation(quad, GLU_INSIDE);    // back cap faces -z
+    gluDisk(quad, 0, r, 6, 1);
+    gluQuadricOrientation(quad, GLU_OUTSIDE);
+    glPushMatrix();
+    glTranslatef(0, 0, len);                    // front cap faces +z
+    gluDisk(quad, 0, r, 6, 1);
+    glPopMatrix();
+    gluQuadricNormals(quad, GLU_SMOOTH);
+
+    // grey edges so the shape is visible on the black rubber
+    glDisable(GL_LIGHTING);
+    glColor3ub(95, 95, 105);
+    for (int end = 0; end < 2; end++) {
+        glBegin(GL_LINE_LOOP);
+        for (int i = 0; i < 6; i++) {
+            float a = i * 3.14159f / 3.0f;
+            glVertex3f(r * sinf(a), r * cosf(a), end ? len + 0.003f : -0.003f);
+        }
+        glEnd();
+    }
+    glEnable(GL_LIGHTING);
+}
+
+// dumbbell centred at (0,0,0), handle along z
+void trainingDumbbell(int weight)
+{
+    float r = headRadius(weight);
+    float len = 0.16f + 0.22f * (weight - 10) / 30.0f;   // head thickness
+    float grip = 0.35f;                                  // half handle
+
+    // chrome handle
+    glColor3ub(190, 190, 200);
+    glPushMatrix();
+    glTranslatef(0, 0, -grip);
+    gluCylinder(quad, 0.07f, 0.07f, 2 * grip, 16, 1);
+    glPopMatrix();
+
+    // two heads, turned 30 degrees so a flat side sits on the rail
+    glPushMatrix();
+    glTranslatef(0, 0, grip);
+    glRotatef(30, 0, 0, 1);
+    hexHead(r, len);
+    glPopMatrix();
+
+    glPushMatrix();
+    glTranslatef(0, 0, -grip - len);
+    glRotatef(30, 0, 0, 1);
+    hexHead(r, len);
+    glPopMatrix();
+
+    // weight number on the front face
+    // (x is flipped because the whole scene is mirrored in applyView)
+    /*float s = r * 0.0062f;
+    glDisable(GL_LIGHTING);
+    glColor3ub(235, 235, 235);
+    glLineWidth(2.0f);
+    glPushMatrix();
+    glTranslatef(104.76f * s, -50.0f * s, grip + len + 0.012f);
+    glScalef(-s, s, s);
+    glutStrokeCharacter(GLUT_STROKE_MONO_ROMAN, '0' + weight / 10);
+    glutStrokeCharacter(GLUT_STROKE_MONO_ROMAN, '0' + weight % 10);
+    glPopMatrix();
+    glLineWidth(1.0f);
+    glEnable(GL_LIGHTING);*/
+}
+
+// the whole rack: about 30 long, a pair of every weight
+void trainingRack()
+{
+    const float topRail = 2.0f, lowRail = 0.6f;   // height of the rail surface
+    const float railH = 0.14f, railZ = 0.43f;
+    const float slot = 1.8f;                      // space for one dumbbell
+    const float postX[5] = { -14.55f, -7.2f, 0.0f, 7.2f, 14.55f };
+
+    // legs and feet
+    for (int i = 0; i < 5; i++) {
+        bikeBox(60, 60, 66, postX[i], 0.06f, 0.0f, 0.30f, 0.12f, 1.5f);
+        for (int side = -1; side <= 1; side += 2)
+            bikeBox(70, 70, 80, postX[i], (topRail - railH) / 2, side * railZ,
+                0.18f, topRail - railH, 0.14f);
+    }
+
+    // two rails per tier (the heads rest on them)
+    for (int side = -1; side <= 1; side += 2) {
+        bikeBox(110, 110, 120, 0, topRail - railH / 2, side * railZ, 29.3f, railH, 0.14f);
+        bikeBox(110, 110, 120, 0, lowRail - railH / 2, side * railZ, 29.3f, railH, 0.14f);
+    }
+
+    // top tier 10..24, bottom tier 26..40 (heavy ones low)
+    for (int k = 0; k < 16; k++) {
+        int weight = 10 + 2 * k;
+        float rail = (k < 8) ? topRail : lowRail;
+
+        for (int j = 0; j < 2; j++) {
+            int place = (k % 8) * 2 + j;     // 0..15, left to right from inside
+            glPushMatrix();
+            glTranslatef((7.5f - place) * slot, rail + 0.866f * headRadius(weight), 0.0f);
+            trainingDumbbell(weight);
+            glPopMatrix();
+        }
+    }
+}
+
 void InitGL(void)
 {
     glClearColor(0.05f, 0.10f, 0.22f, 1.0f); // navy
@@ -118,9 +236,6 @@ void InitGL(void)
 
     quad = gluNewQuadric();
     gluQuadricNormals(quad, GLU_SMOOTH);
-
-
-
 
     // ----- list 8: chair -----
     glNewList(8, GL_COMPILE);
@@ -182,8 +297,6 @@ void InitGL(void)
     glPopMatrix();
     glPopMatrix();
     glEndList();
-
-
 
     // ----- list 9: sofa -----
     glNewList(9, GL_COMPILE);
@@ -306,8 +419,6 @@ void InitGL(void)
     glPopMatrix();
     glEndList();
 
-
-
     // ----- list 11: counter and computer -----
     glNewList(11, GL_COMPILE);
     glPushMatrix();
@@ -387,7 +498,6 @@ void InitGL(void)
     glPopMatrix();
     glPopMatrix();
     glEndList();
-
 
     // ----- list 12: water cooler -----
     glNewList(12, GL_COMPILE);
@@ -614,7 +724,6 @@ void InitGL(void)
     glPopMatrix();
     glEndList();
 
-
     // ----- list 15: exercise bike frame -----
     glNewList(15, GL_COMPILE);
     glPushMatrix();
@@ -701,8 +810,6 @@ void InitGL(void)
     bikeBox(255, 210, 0, 0, 0.5f, 0, 0.12f, 0.12f, 0.12f); // yellow mark shows the spin
     glPopMatrix();
     glEndList();
-
-
 
     // ----- list 17: TV -----
     glNewList(17, GL_COMPILE);
@@ -862,8 +969,6 @@ void InitGL(void)
     glPopMatrix();
     glEndList();
 
-
-
     // ----- list 19: flat  bench press -----
     glNewList(19, GL_COMPILE);
     bikeBox(40, 40, 45, 0, 0.85f, 0.2f, 0.7f, 0.2f, 2.6f);   // pad
@@ -876,14 +981,229 @@ void InitGL(void)
     glPopMatrix();
     glEndList();
 
-    
+    // ----- list 20: dumbbell -----
+    glNewList(20, GL_COMPILE);
+    glPushMatrix();
+    glPushMatrix();
+    glTranslated(0.0f, 0.22f, 0.0f);
+    glRotated(90, 1, 0, 0); // the standing cylinder now lies along z
+    glColor3ub(190, 190, 200);
+    glPushMatrix();
+    glTranslated(0.0f, -0.35f, 0.0f);
+    glRotated(-90, 1, 0, 0);
+    gluCylinder(quad, 0.05f, 0.05f, 0.7f, 20, 4);
+    gluDisk(quad, 0, 0.05f, 20, 1);
+    glTranslated(0, 0, 0.7f);
+    gluDisk(quad, 0, 0.05f, 20, 1);
+    glPopMatrix();
+    glColor3ub(35, 35, 40);
+    glPushMatrix();
+    glTranslated(0.0f, -0.45f, 0.0f);
+    glRotated(-90, 1, 0, 0);
+    gluCylinder(quad, 0.22f, 0.22f, 0.2f, 20, 4);
+    gluDisk(quad, 0, 0.22f, 20, 1);
+    glTranslated(0, 0, 0.2f);
+    gluDisk(quad, 0, 0.22f, 20, 1);
+    glPopMatrix();
+    glColor3ub(35, 35, 40);
+    glPushMatrix();
+    glTranslated(0.0f, 0.25f, 0.0f);
+    glRotated(-90, 1, 0, 0);
+    gluCylinder(quad, 0.22f, 0.22f, 0.2f, 20, 4);
+    gluDisk(quad, 0, 0.22f, 20, 1);
+    glTranslated(0, 0, 0.2f);
+    gluDisk(quad, 0, 0.22f, 20, 1);
+    glPopMatrix();
+    glPopMatrix();
+    glPopMatrix();
+    glEndList();
+
+    // ----- list 21: dumbbell rack -----
+    glNewList(21, GL_COMPILE);
+    glPushMatrix();
+    // sides
+    glColor3ub(70, 70, 80);
+    glPushMatrix();
+    glTranslated(-2.7f, 1.0f, 0.0f);
+    glScaled(0.15f, 2.0f, 1.0f);
+    glutSolidCube(1);
+    glColor3ub(35, 35, 40);
+    glutWireCube(1);
+    glPopMatrix();
+    glColor3ub(70, 70, 80);
+    glPushMatrix();
+    glTranslated(2.7f, 1.0f, 0.0f);
+    glScaled(0.15f, 2.0f, 1.0f);
+    glutSolidCube(1);
+    glColor3ub(35, 35, 40);
+    glutWireCube(1);
+    glPopMatrix();
+    // shelves
+    glColor3ub(110, 110, 120);
+    glPushMatrix();
+    glTranslated(0.0f, 0.7f, 0.0f);
+    glScaled(5.4f, 0.1f, 0.9f);
+    glutSolidCube(1);
+    glColor3ub(55, 55, 60);
+    glutWireCube(1);
+    glPopMatrix();
+    glColor3ub(110, 110, 120);
+    glPushMatrix();
+    glTranslated(0.0f, 1.7f, 0.0f);
+    glScaled(5.4f, 0.1f, 0.9f);
+    glutSolidCube(1);
+    glColor3ub(55, 55, 60);
+    glutWireCube(1);
+    glPopMatrix();
+    glPopMatrix();
+    glEndList();
+
+    // ----- list 32: training dumbbell rack (10 to 40) -----
+    glNewList(32, GL_COMPILE);
+    trainingRack();
+    glEndList();
+
+    // ----- list 22: cable machine frame -----
+    glNewList(22, GL_COMPILE);
+    glPushMatrix();
+    // uprights
+    glColor3ub(200, 40, 40);
+    glPushMatrix();
+    glTranslated(-1.4f, 2.7f, 0.0f);
+    glScaled(0.25f, 5.4f, 0.25f);
+    glutSolidCube(1);
+    glColor3ub(100, 20, 20);
+    glutWireCube(1);
+    glPopMatrix();
+    glColor3ub(200, 40, 40);
+    glPushMatrix();
+    glTranslated(1.4f, 2.7f, 0.0f);
+    glScaled(0.25f, 5.4f, 0.25f);
+    glutSolidCube(1);
+    glColor3ub(100, 20, 20);
+    glutWireCube(1);
+    glPopMatrix();
+    // top beam
+    glColor3ub(200, 40, 40);
+    glPushMatrix();
+    glTranslated(0.0f, 5.3f, 0.0f);
+    glScaled(3.1f, 0.25f, 0.25f);
+    glutSolidCube(1);
+    glColor3ub(100, 20, 20);
+    glutWireCube(1);
+    glPopMatrix();
+    // arm to the front
+    glColor3ub(200, 40, 40);
+    glPushMatrix();
+    glTranslated(0.0f, 5.3f, -0.55f);
+    glScaled(0.2f, 0.2f, 1.2f);
+    glutSolidCube(1);
+    glColor3ub(100, 20, 20);
+    glutWireCube(1);
+    glPopMatrix();
+    // base
+    glColor3ub(60, 60, 65);
+    glPushMatrix();
+    glTranslated(0.0f, 0.15f, 0.0f);
+    glScaled(3.1f, 0.3f, 1.2f);
+    glutSolidCube(1);
+    glColor3ub(30, 30, 32);
+    glutWireCube(1);
+    glPopMatrix();
+    // guide rods
+    glColor3ub(190, 190, 200);
+    glPushMatrix();
+    glTranslated(-0.55f, 2.7f, 0.0f);
+    glScaled(0.08f, 5.1f, 0.08f);
+    glutSolidCube(1);
+    glColor3ub(95, 95, 100);
+    glutWireCube(1);
+    glPopMatrix();
+    glColor3ub(190, 190, 200);
+    glPushMatrix();
+    glTranslated(0.55f, 2.7f, 0.0f);
+    glScaled(0.08f, 5.1f, 0.08f);
+    glutSolidCube(1);
+    glColor3ub(95, 95, 100);
+    glutWireCube(1);
+    glPopMatrix();
+
+    // pulley wheel
+    glPushMatrix();
+    glTranslated(0.0f, 5.05f, -0.15f);
+    glRotated(90, 0, 1, 0);
+    glColor3ub(30, 30, 30);
+    glutSolidTorus(0.05, 0.15, 8, 16);
+    glPopMatrix();
+
+    // pulley wheel
+    glPushMatrix();
+    glTranslated(0.0f, 5.05f, -1.0f);
+    glRotated(90, 0, 1, 0);
+    glColor3ub(30, 30, 30);
+    glutSolidTorus(0.05, 0.15, 8, 16);
+    glPopMatrix();
+    glPopMatrix();
+    glEndList();
+
+    // ----- list 23: wall mirror -----
+    glNewList(23, GL_COMPILE);
+    glPushMatrix();
+    // frame
+    glColor3ub(90, 90, 100);
+    glPushMatrix();
+    glTranslated(0.0f, 2.25f, 0.0f);
+    glScaled(12.0f, 4.5f, 0.1f);
+    glutSolidCube(1);
+    glColor3ub(45, 45, 50);
+    glutWireCube(1);
+    glPopMatrix();
+    // glass color
+    glColor3ub(185, 215, 230);
+    glPushMatrix();
+    glTranslated(0.0f, 2.25f, -0.06f);
+    glScaled(11.6f, 4.1f, 0.02f);
+    glutSolidCube(1);
+    glColor3ub(92, 107, 115);
+    glutWireCube(1);
+    glPopMatrix();
+    glPopMatrix();
+    glEndList();
+
+    //List 33 , incline bench
+    glNewList(33, GL_COMPILE);
+    glPushMatrix();
+    bikeBox(40, 40, 45, 0, 0.85f, 1.0f, 0.7f, 0.2f, 0.9f);      // seat
+
+    glPushMatrix();                      // inclined back pad
+    glTranslatef(0, 0.85f, 0.55f);   // hinge point
+    glRotatef(35, 1, 0, 0);          // incline angle
+    bikeBox(40, 40, 45, 0, 0, -0.85f, 0.7f, 0.2f, 1.7f);
+    glPopMatrix();
+
+    bikeBox(180, 180, 185, 0, 0.625f, -0.2f, 0.2f, 1.25f, 0.2f); // back support
+    bikeBox(180, 180, 185, 0, 0.4f, 1.3f, 0.2f, 0.8f, 0.2f); // front leg
+    bikeBox(180, 180, 185, 0, 0.05f, 0.55f, 0.2f, 0.1f, 1.7f); // base beam
+    glPopMatrix();
+
+    glEndList();
+
+    // List 34: flat bench seat only
+    glNewList(34, GL_COMPILE);
+
+    bikeBox(40, 40, 45, 0, 0.85f, 0.2f, 0.7f, 0.2f, 2.6f);   // pad
+    bikeBox(180, 180, 185, 0, 0.4f, -0.8f, 0.2f, 0.8f, 0.2f);   // legs
+    bikeBox(180, 180, 185, 0, 0.4f, 1.3f, 0.2f, 0.8f, 0.2f);
+    glEndList();
 
 
 
 
-     
 
 }
+
+
+
 
 void applyView(void)
 {
@@ -947,9 +1267,6 @@ void drawBike(float angle) // angle = your crankAngle
     }
 }
 
-
-
-
 // EE
 void drawFloor(void)
 {
@@ -983,12 +1300,7 @@ void drawFloor(void)
     glColor3f(0.6f, 0.6f, 0.6f);
     drawBox(x1, x1 + walk, FLOOR_TOP, FLOOR_TOP + 0.5f, z1, z2);   // left
     drawBox(x2 - walk, x2, FLOOR_TOP, FLOOR_TOP + 0.5f, z1, z2);   // right
-
-
-
-
 }
-
 
 //EE
 void drawCeiling(void)
@@ -1000,15 +1312,12 @@ void drawCeiling(void)
     drawBox(30, 50, y1, y2, -26, -6);        // hall
 }
 
-
-
 //ss
 void drawWalls(void)
 {
     for (int i = 0; i < WALL_COUNT; i++)
     {
         const Wall& w = walls[i];
-        
 
         glColor3f(0.62f, 0.64f, 0.68f);
         if (w.o1 == w.o2)                    // solid wall
@@ -1195,7 +1504,7 @@ void DrawGLScene(void)
     if (showCeiling) drawCeiling();
     drawGymSign();
     //move the coodinates to the reception area
-    
+
     glPushMatrix();
 
     glTranslated(40, 0, -16);
@@ -1208,15 +1517,15 @@ void DrawGLScene(void)
 
     glPopMatrix();
     // reciption desk 
-    
+
     glPushMatrix();
     glTranslated(6, FLOOR_TOP, 0);
-    glRotated(90,0,1,0);
+    glRotated(90, 0, 1, 0);
     glCallList(11);
     glPopMatrix();
     // cooler 
     glPushMatrix();
-    glTranslated(8.7,FLOOR_TOP,-9);
+    glTranslated(8.7, FLOOR_TOP, -9);
     glRotated(130, 0, 1, 0);
     glCallList(12);
     glPopMatrix();
@@ -1243,24 +1552,22 @@ void DrawGLScene(void)
     glPushMatrix();
     glTranslated(-4, FLOOR_TOP, -9);
     glCallList(13);
-    glPopMatrix();  
+    glPopMatrix();
     // Tv 1 Reception
     glPushMatrix();
-    glTranslated(0, FLOOR_TOP+4, 9.5);
+    glTranslated(0, FLOOR_TOP + 4, 9.5);
     glCallList(17);
     glPopMatrix();
-
 
     glPopMatrix();
 
     //back to the center coodinates 
 
-   
     // treadmills
     for (int i = -3; i <= 0; ++i) {
         glPushMatrix();
         glTranslated(i * 4, FLOOR_TOP, 16);
-         glRotated(180.0, 0.0, 1.0, 0.0);
+        glRotated(180.0, 0.0, 1.0, 0.0);
 
         glCallList(14);
         for (int i = 0; i < 6; i++)
@@ -1281,24 +1588,23 @@ void DrawGLScene(void)
 
     for (int i = 0; i <= 3; ++i) {
         glPushMatrix();
-        glTranslated(4+4*i, FLOOR_TOP, 16);
+        glTranslated(4 + 4 * i, FLOOR_TOP, 16);
         glRotated(180.0, 0.0, 1.0, 0.0);
 
         drawBike(crankAngle);
-
 
         glPopMatrix();
     }
 
     // Tv 2 Gym
     glPushMatrix();
-    glTranslated(29, FLOOR_TOP + 4, -6);
+    glTranslated(29, FLOOR_TOP + 4, -17);
     glRotated(90, 0, 1, 0);
     glCallList(17);
     glPopMatrix();
     // barbel on the floor
     glPushMatrix();
-    glTranslated(27, FLOOR_TOP , 14.5);
+    glTranslated(27, FLOOR_TOP, 14.5);
     glRotated(90, 0, 1, 0);
     glCallList(18);
     glPopMatrix();
@@ -1314,10 +1620,220 @@ void DrawGLScene(void)
     glRotated(270, 0, 1, 0);
     glCallList(31);
     glPopMatrix();
+    // warm up dumbell rack
+    glPushMatrix();
+    glTranslated(-28, FLOOR_TOP, -14);
+    glRotated(90, 0, 1, 0);
+    glCallList(21);
+    for (int i = 0; i < 6; i++)
+    {
+        glPushMatrix();
+        glTranslated(-2.1f + i * 0.84f, 0.75f, -0.22f);
+        glCallList(20);
+        glTranslated(0, 1, 0);
+        glCallList(20);
+        glPopMatrix();
+    }
+    glPopMatrix();
+
+    // training dumbbell rack: middle of the -Z wall, facing into the gym
+    glPushMatrix();
+    glTranslated(-12, FLOOR_TOP, -18.5);
+    glCallList(32);
+    glPopMatrix();
+
+    // 2 cable machines: the weights go up while the handle goes down
+    double lift = 0.6 - 0.6 * cos(liftAngle);
+    double stackTop = 1.5 + lift;
+    double handle = 3.2 - lift;
+
+    // Adjust these in your display/keyboard handler (or constants) to match the two toruses in list 22
+    // Tip: if the two toruses are spaced along X instead of Z in list 22, set pulleysAlongX = true.
+    static bool   pulleysAlongX = false;
+    static double pulleyY = 5;   // lower than 4.6 so cables reach the torus centers
+    static double weightAxis = -0.35;  // coordinate of the weight-side torus along the span axis
+    static double handleAxis = -0.95;  // coordinate of the handle-side torus along the span axis
+    static double lateralAxis = 0.0;    // perpendicular offset if toruses are shifted off-center
+    static double cableRadius = 0.022;
+
+    struct CableMachineSpec {
+        double x;
+        double z;
+        double rotY;
+    };
+
+    CableMachineSpec cableMachines[] = {
+        { -5.0,  0.0,  90.0 },
+        { -20.0, 0.0, 270.0 }
+    };
+
+    auto drawCableSegment = [](double x1, double y1, double z1,
+        double x2, double y2, double z2,
+        double radius)
+        {
+            double dx = x2 - x1;
+            double dy = y2 - y1;
+            double dz = z2 - z1;
+            double length = sqrt(dx * dx + dy * dy + dz * dz);
+            if (length < 1e-5) return;
+
+            // Orient a unit cube's +X axis along (dx, dy, dz) using a clean orthonormal basis
+            double fx = dx / length, fy = dy / length, fz = dz / length;
+            double ux = 0.0, uy = 1.0, uz = 0.0;
+            if (fabs(fy) > 0.99) { ux = 1.0; uy = 0.0; uz = 0.0; }
+
+            // right = normalize(cross(forward, up))
+            double rx = fy * uz - fz * uy;
+            double ry = fz * ux - fx * uz;
+            double rz = fx * uy - fy * ux;
+            double rLen = sqrt(rx * rx + ry * ry + rz * rz);
+            rx /= rLen; ry /= rLen; rz /= rLen;
+
+            // trueUp = cross(right, forward)
+            double tux = ry * fz - rz * fy;
+            double tuy = rz * fx - rx * fz;
+            double tuz = rx * fy - ry * fx;
+
+            double m[16] = {
+                rx,  ry,  rz,  0.0,
+                tux, tuy, tuz, 0.0,
+                fx,  fy,  fz,  0.0,
+                (x1 + x2) * 0.5, (y1 + y2) * 0.5, (z1 + z2) * 0.5, 1.0
+            };
+
+            glColor3ub(20, 20, 20);
+            glPushMatrix();
+            glMultMatrixd(m);
+            glScaled(radius * 2.0, radius * 2.0, length);
+            glutSolidCube(1);
+            glColor3ub(10, 10, 10);
+            glutWireCube(1);
+            glPopMatrix();
+        };
+
+    for (int c = 0; c < 2; c++)
+    {
+        glPushMatrix();
+        glTranslated(cableMachines[c].x, FLOOR_TOP, cableMachines[c].z);
+        glRotated(cableMachines[c].rotY, 0, 1, 0);
+        glCallList(22);
+
+        double wx = pulleysAlongX ? weightAxis : lateralAxis;
+        double wz = pulleysAlongX ? lateralAxis : weightAxis;
+        double hx = pulleysAlongX ? handleAxis : lateralAxis;
+        double hz = pulleysAlongX ? lateralAxis : handleAxis;
+
+        // Weight stack plates
+        for (int i = 0; i < 5; i++)
+        {
+            glColor3ub(50, 50, 55);
+            glPushMatrix();
+            glTranslated(wx, 0.42 + i * 0.24 + lift, wz);
+            glScaled(1.4, 0.21, 0.7);
+            glutSolidCube(1);
+            glColor3ub(25, 25, 27);
+            glutWireCube(1);
+            glPopMatrix();
+        }
+
+        // 1. Vertical cable from weight stack straight into torus 1 center
+        drawCableSegment(wx, stackTop, wz,
+            wx, pulleyY, wz,
+            cableRadius);
+
+        // 2. Continuous cable passing through torus 1 and torus 2 centers
+        drawCableSegment(wx, pulleyY, wz,
+            hx, pulleyY, hz,
+            cableRadius);
+
+        // 3. Vertical cable from torus 2 center straight down to handle
+        drawCableSegment(hx, pulleyY, hz,
+            hx, handle, hz,
+            cableRadius);
+
+        // Handle bar
+        glColor3ub(190, 190, 200);
+        glPushMatrix();
+        glTranslated(hx, handle, hz);
+        glScaled(1.2, 0.12, 0.12);
+        glutSolidCube(1);
+        glColor3ub(95, 95, 100);
+        glutWireCube(1);
+        glPopMatrix();
+        glTranslated(-10, FLOOR_TOP, -10);
+        glRotated(180, 0, 1, 0);
+
+        glPopMatrix();
+    }
+
+
+    // connect high edges + pull-up bar assembly
+    const float spanCenterX = -12.5f;
+    const float spanLength = 15.0f;
+    const float topY = FLOOR_TOP + 5.3f;
+    const float railZ = 1.4f;
+
+    // left & right overhead crossbeams (matching frame uprights)
+    for (int side = -1; side <= 1; side += 2) {
+        glPushMatrix();
+        glTranslated(spanCenterX, topY, side * railZ);
+        glScaled(spanLength, 0.25f, 0.25f);
+        glColor3ub(200, 40, 40);
+        glutSolidCube(1);
+        glColor3ub(100, 20, 20);
+        glutWireCube(1);
+        glPopMatrix();
+    }
+    // mirrors 
+    glPushMatrix();
+    glTranslated(-22, FLOOR_TOP+2.5, -19.5);
+    glRotated(180, 0, 1, 0);
+    glCallList(23);
+    glPopMatrix();
+
+    glPushMatrix();
+    glTranslated(-10, FLOOR_TOP + 2.5, -19.5);
+    glRotated(180, 0, 1, 0);
+    glCallList(23);
+    glPopMatrix();
+
+    glPushMatrix();
+    glTranslated(29.5, FLOOR_TOP + 2.5, 13);
+    glRotated(90, 0, 1, 0);
+    glCallList(23);
+    glPopMatrix();
+
+    glPushMatrix();
+    glTranslated(29.5, FLOOR_TOP + 2.5,1);
+    glRotated(90, 0, 1, 0);
+    glCallList(23);
+    glPopMatrix();
 
     
 
+    glPopMatrix();
 
+    for (int i = 0; i < 4; ++i) {
+        glPushMatrix();
+        glTranslated(-25 + (i + 1) * 5, FLOOR_TOP, -10);
+        glRotated(180, 0, 1, 0);
+
+        if (i < 2) {
+            glCallList(34);
+        }
+        else {
+            
+            glPushMatrix();
+            glCallList(33);
+            glPopMatrix();
+        }
+
+        glPopMatrix();
+    }
+
+
+    
+    
 
 
     // Place your partner's objects here
@@ -1385,7 +1901,7 @@ void timer(int value)
     if (isSpinning)
     {
         spinAngle = fmodf(spinAngle + spinSpeed, 360.0f);
-       // belt 
+        // belt 
         beltPos += 0.05;
         if (beltPos >= 0.53)
             beltPos -= 0.53;
@@ -1394,6 +1910,10 @@ void timer(int value)
         crankAngle -= 3;
         if (crankAngle <= -360)
             crankAngle += 360;
+        // cable machine
+        liftAngle += 0.03;
+        if (liftAngle >= 6.28)
+            liftAngle -= 6.28;
         glutPostRedisplay();
     }
     glutTimerFunc(TIMER_MS, timer, 0);
