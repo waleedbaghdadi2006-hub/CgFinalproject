@@ -50,7 +50,7 @@ float rotX = 40.0f;      // tilt, so the inside is visible from above
 float dist = 90.0f;      // distance from the viewer (in / out)
 
 // Camera (kept for later, press V to try it)
-bool  useCamera = false;
+bool  useCamera = true;   // start walking (press V for the view from above)
 float Ex = 0.0f, Ey = 4.0f, Ez = 0.0f;   // starts outside the entrance
 float th = 0.0f;                             // direction angle (0 = +X)
 
@@ -60,6 +60,10 @@ float spinSpeed = 1.5f;
 double beltPos = 0;
 double crankAngle = 0;
 double liftAngle = 0;
+
+// punching bag (Omar)
+double bagAngle = 0;      // how far it leans, in degrees
+double bagStep = 0.4;     // how much it moves each time
 bool  isSpinning = true;
 const int TIMER_MS = 16;                     // ~60 FPS
 
@@ -1200,6 +1204,222 @@ void InitGL(void)
 
 
 
+    // ================= Omar: stretching corner and punching bag =================
+    // ----- list 44: mat -----
+    glNewList(44, GL_COMPILE);
+    glPushMatrix();
+    glColor3ub(90, 60, 150);
+    glPushMatrix();
+    glTranslated(0.0f, 0.04f, 0.0f);
+    glScaled(1.3f, 0.08f, 3.6f);
+    glutSolidCube(1);
+    glColor3ub(45, 30, 75);
+    glutWireCube(1);
+    glPopMatrix();
+    glPopMatrix();
+    glEndList();
+
+    // ----- list 45: exercise ball -----
+    glNewList(45, GL_COMPILE);
+    glPushMatrix();
+    glColor3ub(40, 170, 200);
+    glPushMatrix();
+    glTranslated(0.0f, 0.65f, 0.0f);
+    glutSolidSphere(0.65f, 20, 20);
+    glPopMatrix();
+    glPushMatrix();
+    glTranslated(0.0f, 0.65f, 0.0f);
+    glRotated(90, 1, 0, 0); // lay the ring flat
+    glColor3ub(20, 90, 110);
+    glutSolidTorus(0.03, 0.65, 8, 32);
+    glPopMatrix();
+    glPopMatrix();
+    glEndList();
+
+    // ----- list 46: rolled mats stand -----
+    glNewList(46, GL_COMPILE);
+    glPushMatrix();
+    glColor3ub(70, 70, 80);
+    glPushMatrix();
+    glTranslated(-0.9f, 1.0f, 0.0f);
+    glScaled(0.12f, 2.0f, 0.8f);
+    glutSolidCube(1);
+    glColor3ub(35, 35, 40);
+    glutWireCube(1);
+    glPopMatrix();
+    glColor3ub(70, 70, 80);
+    glPushMatrix();
+    glTranslated(0.9f, 1.0f, 0.0f);
+    glScaled(0.12f, 2.0f, 0.8f);
+    glutSolidCube(1);
+    glColor3ub(35, 35, 40);
+    glutWireCube(1);
+    glPopMatrix();
+
+    for (int i = 0; i < 4; i++)
+    {
+        glPushMatrix();
+        glTranslated(0.0f, 0.3f + i * 0.5f, 0.0f);
+        glRotated(90, 0, 0, 1); // the standing cylinder now lies along x
+        glColor3ub(90 + i * 40, 60, 150);
+        glPushMatrix();
+        glTranslated(0.0f, -0.84f, 0.0f);
+        glRotated(-90, 1, 0, 0);
+        gluCylinder(quad, 0.22f, 0.22f, 1.68f, 20, 4);
+        gluDisk(quad, 0, 0.22f, 20, 1);
+        glTranslated(0, 0, 1.68f);
+        gluDisk(quad, 0, 0.22f, 20, 1);
+        glPopMatrix();
+        glPopMatrix();
+    }
+    glPopMatrix();
+    glEndList();
+
+    // ----- list 47: foam roller -----
+    glNewList(47, GL_COMPILE);
+    glPushMatrix();
+    glPushMatrix();
+    glTranslated(0.0f, 0.18f, 0.0f);
+    glRotated(90, 0, 0, 1);
+    glColor3ub(230, 130, 40);
+    glPushMatrix();
+    glTranslated(0.0f, -0.6f, 0.0f);
+    glRotated(-90, 1, 0, 0);
+    gluCylinder(quad, 0.18f, 0.18f, 1.2f, 20, 4);
+    gluDisk(quad, 0, 0.18f, 20, 1);
+    glTranslated(0, 0, 1.2f);
+    gluDisk(quad, 0, 0.18f, 20, 1);
+    glPopMatrix();
+    glPopMatrix();
+    glPopMatrix();
+    glEndList();
+
+    // ----- list 51: lamppost -----
+    glNewList(51, GL_COMPILE);
+    glPushMatrix();
+    // base
+    glColor3ub(60, 60, 60);
+    glPushMatrix();
+    glRotated(-90, 1, 0, 0);
+    gluCylinder(quad, 0.35f, 0.35f, 0.4f, 20, 4);
+    gluDisk(quad, 0, 0.35f, 20, 1);
+    glTranslated(0, 0, 0.4f);
+    gluDisk(quad, 0, 0.35f, 20, 1);
+    glPopMatrix();
+    // pole
+    glColor3ub(70, 70, 75);
+    glPushMatrix();
+    glRotated(-90, 1, 0, 0);
+    gluCylinder(quad, 0.13f, 0.13f, 7.0f, 20, 4);
+    gluDisk(quad, 0, 0.13f, 20, 1);
+    glTranslated(0, 0, 7.0f);
+    gluDisk(quad, 0, 0.13f, 20, 1);
+    glPopMatrix();
+    // lamp
+    glColor3ub(255, 240, 150);
+    glPushMatrix();
+    glTranslated(0.0f, 7.35f, 0.0f);
+    glutSolidSphere(0.45f, 20, 20);
+    glPopMatrix();
+    // cap
+    glColor3ub(60, 60, 60);
+    glPushMatrix();
+    glTranslated(0.0f, 7.65f, 0.0f);
+    glRotated(-90, 1, 0, 0);
+    glutSolidCone(0.65f, 0.45f, 20, 4);
+    glPopMatrix();
+    glPopMatrix();
+    glEndList();
+
+    // ----- list 52: pine tree -----
+    glNewList(52, GL_COMPILE);
+    glPushMatrix();
+    glColor3ub(120, 80, 40);
+    glPushMatrix();
+    glRotated(-90, 1, 0, 0);
+    gluCylinder(quad, 0.35f, 0.35f, 2.2f, 20, 4);
+    gluDisk(quad, 0, 0.35f, 20, 1);
+    glTranslated(0, 0, 2.2f);
+    gluDisk(quad, 0, 0.35f, 20, 1);
+    glPopMatrix();
+    glColor3ub(30, 110, 50);
+    glPushMatrix();
+    glTranslated(0.0f, 1.9f, 0.0f);
+    glRotated(-90, 1, 0, 0);
+    glutSolidCone(2.2f, 2.8f, 20, 4);
+    glPopMatrix();
+    glColor3ub(40, 125, 60);
+    glPushMatrix();
+    glTranslated(0.0f, 3.5f, 0.0f);
+    glRotated(-90, 1, 0, 0);
+    glutSolidCone(1.8f, 2.5f, 20, 4);
+    glPopMatrix();
+    glColor3ub(50, 140, 70);
+    glPushMatrix();
+    glTranslated(0.0f, 5.1f, 0.0f);
+    glRotated(-90, 1, 0, 0);
+    glutSolidCone(1.4f, 2.2f, 20, 4);
+    glPopMatrix();
+    glPopMatrix();
+    glEndList();
+
+    // ----- list 53: round tree -----
+    glNewList(53, GL_COMPILE);
+    glPushMatrix();
+    glColor3ub(120, 80, 40);
+    glPushMatrix();
+    glRotated(-90, 1, 0, 0);
+    gluCylinder(quad, 0.4f, 0.4f, 3.5f, 20, 4);
+    gluDisk(quad, 0, 0.4f, 20, 1);
+    glTranslated(0, 0, 3.5f);
+    gluDisk(quad, 0, 0.4f, 20, 1);
+    glPopMatrix();
+    glColor3ub(60, 140, 50);
+    glPushMatrix();
+    glTranslated(0.0f, 4.8f, 0.0f);
+    glutSolidSphere(2.0f, 20, 20);
+    glPopMatrix();
+    glColor3ub(80, 160, 60);
+    glPushMatrix();
+    glTranslated(-1.0f, 4.2f, -0.9f);
+    glutSolidSphere(1.3f, 20, 20);
+    glPopMatrix();
+    glColor3ub(100, 175, 70);
+    glPushMatrix();
+    glTranslated(1.0f, 5.4f, -0.7f);
+    glutSolidSphere(1.2f, 20, 20);
+    glPopMatrix();
+    glPopMatrix();
+    glEndList();
+
+    // ----- list 50: punching bag -----
+    // (0, 0, 0) is the hook on the ceiling, everything hangs DOWN from it
+    glNewList(50, GL_COMPILE);
+    // chain
+    glColor3ub(150, 150, 160);
+    glPushMatrix();
+    glTranslated(0, -1.25, 0);
+    glScaled(0.1, 2.5, 0.1);
+    glutSolidCube(1);
+    glPopMatrix();
+    // bag: a cylinder closed by two disks
+    glColor3ub(180, 35, 35);
+    glPushMatrix();
+    glTranslated(0, -6, 0);          // bottom of the bag
+    glRotated(-90, 1, 0, 0);         // stand the cylinder up
+    gluCylinder(quad, 0.7, 0.7, 3.5, 20, 4);
+    gluDisk(quad, 0, 0.7, 20, 1);
+    glTranslated(0, 0, 3.5);
+    gluDisk(quad, 0, 0.7, 20, 1);
+    glPopMatrix();
+    // black belt around the middle
+    glColor3ub(30, 30, 30);
+    glPushMatrix();
+    glTranslated(0, -4.25, 0);
+    glRotated(90, 1, 0, 0);
+    glutSolidTorus(0.08, 0.7, 8, 24);
+    glPopMatrix();
+    glEndList();
 }
 
 
@@ -1501,7 +1721,7 @@ void DrawGLScene(void)
     drawFloor();
     if (showAxes) drawAxes();
     drawWalls();
-    if (showCeiling) drawCeiling();
+    if (showCeiling || useCamera) drawCeiling();
     drawGymSign();
     //move the coodinates to the reception area
 
@@ -1836,7 +2056,100 @@ void DrawGLScene(void)
     
 
 
-    // Place your partner's objects here
+    // ================= Omar: street lamps and trees =================
+    // the sidewalks are at x = -58.5 and x = -41.5, their top is FLOOR_TOP + 0.5
+
+    // lampposts on both sides
+    for (int i = 0; i < 4; i++)
+    {
+        glPushMatrix();
+        glTranslated(-41.5, FLOOR_TOP + 0.5, -32 + i * 20);
+        glCallList(51);
+        glPopMatrix();
+
+        glPushMatrix();
+        glTranslated(-58.5, FLOOR_TOP + 0.5, -32 + i * 20);
+        glCallList(51);
+        glPopMatrix();
+    }
+
+    // trees between the lamps: pine, round, pine, round
+    for (int i = 0; i < 4; i++)
+    {
+        int tree = 52;
+        if (i % 2 == 1)
+            tree = 53;
+
+        glPushMatrix();
+        glTranslated(-41.5, FLOOR_TOP + 0.5, -12 + i * 14);
+        glCallList(tree);
+        glPopMatrix();
+
+        glPushMatrix();
+        glTranslated(-58.5, FLOOR_TOP + 0.5, -34 + i * 20);
+        glCallList(tree);
+        glPopMatrix();
+    }
+
+    // ================= Omar: stretching corner =================
+    // To MOVE an object change its glTranslated(x, y, z):
+    //   x = left / right,  z = front / back,  y stays FLOOR_TOP
+
+    // 4 mats
+    glPushMatrix();
+    glTranslated(-26, FLOOR_TOP, 12);   // mat 1
+    glCallList(44);
+    glPopMatrix();
+    glPushMatrix();
+    glTranslated(-23, FLOOR_TOP, 12);   // mat 2
+    glCallList(44);
+    glPopMatrix();
+    glPushMatrix();
+    glTranslated(-20, FLOOR_TOP, 12);   // mat 3
+    glCallList(44);
+    glPopMatrix();
+    glPushMatrix();
+    glTranslated(-17, FLOOR_TOP, 12);   // mat 4
+    glCallList(44);
+    glPopMatrix();
+
+    // 3 exercise balls
+    glPushMatrix();
+    glTranslated(-28, FLOOR_TOP, 4);    // ball 1
+    glCallList(45);
+    glPopMatrix();
+    glPushMatrix();
+    glTranslated(-28, FLOOR_TOP, 6);    // ball 2
+    glCallList(45);
+    glPopMatrix();
+    glPushMatrix();
+    glTranslated(-28, FLOOR_TOP, 8);    // ball 3
+    glCallList(45);
+    glPopMatrix();
+
+    // stand with rolled mats
+    glPushMatrix();
+    glTranslated(-22, FLOOR_TOP, 18.5);
+    glCallList(46);
+    glPopMatrix();
+
+    // 2 foam rollers
+    glPushMatrix();
+    glTranslated(-24, FLOOR_TOP, 7);    // roller 1
+    glCallList(47);
+    glPopMatrix();
+    glPushMatrix();
+    glTranslated(-21, FLOOR_TOP, 7);    // roller 2
+    glCallList(47);
+    glPopMatrix();
+
+    // punching bag: move to the ceiling hook, turn by bagAngle, then draw
+    glPushMatrix();
+    glTranslated(-16, FLOOR_TOP + WALL_H, 4);
+    glRotated(bagAngle, 0, 0, 1);
+    glCallList(50);
+    glPopMatrix();
+
 
     drawGlass();                             // keep this last
 
@@ -1896,6 +2209,66 @@ void keyboard(unsigned char key, int x, int y)
     glutPostRedisplay();
 }
 
+// arrow keys: walk and turn, walls are solid
+void Special(int key, int x, int y)
+{
+    float nx = Ex, nz = Ez;   // the next position
+
+    switch (key)
+    {
+    case GLUT_KEY_LEFT:
+        th += 0.05f;
+        break;
+    case GLUT_KEY_RIGHT:
+        th -= 0.05f;
+        break;
+    case GLUT_KEY_UP:
+        nx = Ex + 0.8f * cos(th);
+        nz = Ez + 0.8f * sin(th);
+        break;
+    case GLUT_KEY_DOWN:
+        nx = Ex - 0.8f * cos(th);
+        nz = Ez - 0.8f * sin(th);
+        break;
+    default:
+        break;
+    }
+
+    // is the next position inside a wall?  0 = no, 1 = yes
+    int blocked = 0;
+
+    // gym: front wall, left wall, back wall
+    if (nz > 19.15 && nz < 20.35 && nx > -30.4 && nx < 30.4)     blocked = 1;
+    if (nx > -30.35 && nx < -29.15 && nz > -19.9 && nz < 19.9)   blocked = 1;
+    if (nz > -20.35 && nz < -19.15 && nx > -30.4 && nx < 30.4)   blocked = 1;
+
+    // gym door wall: the door is from z = -13 to -9
+    if (nx > 29.15 && nx < 30.35 && nz > -19.9 && nz < 19.9)
+    {
+        if (nz <= -12.6 || nz >= -9.4)   blocked = 1;
+    }
+
+    // corridor side wall
+    if (nz > -26.35 && nz < -25.15 && nx > -30.4 && nx < 50.4)   blocked = 1;
+
+    // building entrance wall: the door is from z = -25 to -21
+    if (nx > -30.35 && nx < -29.15 && nz > -25.9 && nz < -19.6)
+    {
+        if (nz <= -24.6 || nz >= -21.4)   blocked = 1;
+    }
+
+    // reception: far wall and side wall
+    if (nx > 49.15 && nx < 50.35 && nz > -25.9 && nz < -5.6)     blocked = 1;
+    if (nz > -6.85 && nz < -5.65 && nx > 29.6 && nx < 49.9)      blocked = 1;
+
+    if (blocked == 0)
+    {
+        Ex = nx;
+        Ez = nz;
+    }
+    glutPostRedisplay();
+}
+
 void timer(int value)
 {
     if (isSpinning)
@@ -1914,6 +2287,10 @@ void timer(int value)
         liftAngle += 0.03;
         if (liftAngle >= 6.28)
             liftAngle -= 6.28;
+        // punching bag (Omar): change the angle, turn back at 12 degrees
+        bagAngle += bagStep;
+        if (bagAngle > 12 || bagAngle < -12)
+            bagStep = -bagStep;
         glutPostRedisplay();
     }
     glutTimerFunc(TIMER_MS, timer, 0);
@@ -1932,6 +2309,7 @@ int main(int argc, char** argv)
     glutReshapeFunc(ReSizeGLScene);
     glutDisplayFunc(DrawGLScene);
     glutKeyboardFunc(keyboard);
+    glutSpecialFunc(Special);
     glutTimerFunc(TIMER_MS, timer, 0);
 
     glutMainLoop();
