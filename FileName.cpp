@@ -51,7 +51,7 @@ float dist = 90.0f;      // distance from the viewer (in / out)
 
 // Camera (kept for later, press V to try it)
 bool  useCamera = true;   // start walking (press V for the view from above)
-float Ex = 0.0f, Ey = 4.0f, Ez = 0.0f;   // starts outside the entrance
+float Ex = -53.0f, Ey = 4.0f, Ez = -23.0f;   // starts outside the entrance
 float th = 0.0f;                             // direction angle (0 = +X)
 
 // Animation (for the moving objects later)
@@ -2033,6 +2033,7 @@ void DrawGLScene(void)
 
     glPopMatrix();
 
+    // benches for dumbbels 
     for (int i = 0; i < 4; ++i) {
         glPushMatrix();
         glTranslated(-25 + (i + 1) * 5, FLOOR_TOP, -10);
@@ -2063,17 +2064,17 @@ void DrawGLScene(void)
     for (int i = 0; i < 4; i++)
     {
         glPushMatrix();
-        glTranslated(-41.5, FLOOR_TOP + 0.5, -32 + i * 20);
+        glTranslated(-41.5, FLOOR_TOP + 0.5, -38 + i * 20);
         glCallList(51);
         glPopMatrix();
 
         glPushMatrix();
-        glTranslated(-58.5, FLOOR_TOP + 0.5, -32 + i * 20);
+        glTranslated(-58.5, FLOOR_TOP + 0.5, -38 + i * 20);
         glCallList(51);
         glPopMatrix();
     }
 
-    // trees between the lamps: pine, round, pine, round
+    // Trees alternate with lamps along both sidewalks.
     for (int i = 0; i < 4; i++)
     {
         int tree = 52;
@@ -2081,12 +2082,12 @@ void DrawGLScene(void)
             tree = 53;
 
         glPushMatrix();
-        glTranslated(-41.5, FLOOR_TOP + 0.5, -12 + i * 14);
+        glTranslated(-41.5, FLOOR_TOP + 0.5, -28 + i * 20);
         glCallList(tree);
         glPopMatrix();
 
         glPushMatrix();
-        glTranslated(-58.5, FLOOR_TOP + 0.5, -34 + i * 20);
+        glTranslated(-58.5, FLOOR_TOP + 0.5, -28 + i * 20);
         glCallList(tree);
         glPopMatrix();
     }
@@ -2145,7 +2146,7 @@ void DrawGLScene(void)
 
     // punching bag: move to the ceiling hook, turn by bagAngle, then draw
     glPushMatrix();
-    glTranslated(-16, FLOOR_TOP + WALL_H, 4);
+    glTranslated(-27.5, FLOOR_TOP + WALL_H, 18);
     glRotated(bagAngle, 0, 0, 1);
     glCallList(50);
     glPopMatrix();
@@ -2234,38 +2235,7 @@ void Special(int key, int x, int y)
         break;
     }
 
-    // is the next position inside a wall?  0 = no, 1 = yes
-    int blocked = 0;
-
-    // gym: front wall, left wall, back wall
-    if (nz > 19.15 && nz < 20.35 && nx > -30.4 && nx < 30.4)     blocked = 1;
-    if (nx > -30.35 && nx < -29.15 && nz > -19.9 && nz < 19.9)   blocked = 1;
-    if (nz > -20.35 && nz < -19.15 && nx > -30.4 && nx < 30.4)   blocked = 1;
-
-    // gym door wall: the door is from z = -13 to -9
-    if (nx > 29.15 && nx < 30.35 && nz > -19.9 && nz < 19.9)
-    {
-        if (nz <= -12.6 || nz >= -9.4)   blocked = 1;
-    }
-
-    // corridor side wall
-    if (nz > -26.35 && nz < -25.15 && nx > -30.4 && nx < 50.4)   blocked = 1;
-
-    // building entrance wall: the door is from z = -25 to -21
-    if (nx > -30.35 && nx < -29.15 && nz > -25.9 && nz < -19.6)
-    {
-        if (nz <= -24.6 || nz >= -21.4)   blocked = 1;
-    }
-
-    // reception: far wall and side wall
-    if (nx > 49.15 && nx < 50.35 && nz > -25.9 && nz < -5.6)     blocked = 1;
-    if (nz > -6.85 && nz < -5.65 && nx > 29.6 && nx < 49.9)      blocked = 1;
-
-    if (blocked == 0)
-    {
-        Ex = nx;
-        Ez = nz;
-    }
+    
     glutPostRedisplay();
 }
 
